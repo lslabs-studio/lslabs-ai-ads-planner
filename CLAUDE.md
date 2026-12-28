@@ -1,0 +1,1 @@
+For ChatGPT Ads planning, creative, break-even calculations and campaign reviews, read [AI Ads Planner](skills/lslabs-ai-ads-planner/SKILL.md). Use the user's language. Respect requests to work offline. Deliver the decision and the ads in chat. Do not access an ad account or spend money. For maintenance, follow [the contribution guide](CONTRIBUTING.md).

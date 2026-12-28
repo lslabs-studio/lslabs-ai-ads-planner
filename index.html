@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data: file: blob:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="ui/mark.svg" type="image/svg+xml">
+  <title>AI Ads Planner · LS-Labs</title>
+  <link rel="stylesheet" href="ui/report.css">
+  <script defer src="engine/csv.js"></script>
+  <script defer src="engine/check.js"></script>
+  <script defer src="ui/words.js"></script>
+  <script defer src="ui/brief.js"></script>
+  <script defer src="ui/mapping.js"></script>
+  <script defer src="ui/report.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-copy="skip">Skip to the comparison</a>
+  <header>
+    <div class="shell mast">
+      <h1>
+        <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" class="brand">
+          <path d="M1 1H35V35H1Z" fill="currentColor"/>
+          <path d="M7 28V17H12V28ZM16 28V8H21V28ZM25 28V13H30V28Z" fill="var(--paper)"/>
+          <path d="M7 14V8H12V14Z" fill="var(--spark)"/>
+        </svg>
+        AI Ads Planner
+      </h1>
+      <span class="byline">LS-Labs</span>
+      <div class="actions">
+        <button type="button" id="language" lang="zh-TW">繁體中文</button>
+        <button type="button" id="import" class="primary" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zm8 0v6h5m-7 1v7m-3-3 3 3 3-3"/></svg>
+          <span data-copy="import">Import CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <noscript>This local tool needs JavaScript. 這份離線報表需要啟用 JavaScript。</noscript>
+  <p class="shell problem" id="startup" role="alert" hidden></p>
+  <main class="shell" id="main" hidden>
+    <section class="toolbar" aria-label="Comparison settings" data-label="settings">
+      <div class="source">
+        <span id="case">
+          <span data-copy="demo">Public case</span>
+          <a href="https://zoopa.es/en/geo-ai-visibility/chatgpt-ads-experiment-1124-euros/" target="_blank" rel="noopener noreferrer">Zoopa <span aria-hidden="true">↗</span></a>
+          <span data-copy="period">5–15 Oct 2026</span>
+        </span>
+        <span id="custom" hidden>
+          <span data-copy="custom">Local CSV</span>
+          <button id="edit" type="button" data-copy="edit" aria-haspopup="dialog">Edit CSV</button>
+          <button id="example" type="button" data-copy="example">Restore example</button>
+        </span>
+      </div>
+      <div class="filters">
+        <label><span data-copy="market">Target market</span><select id="market" dir="auto"></select></label>
+        <label><span data-copy="currency">Currency</span><select id="currency"></select></label>
+      </div>
+    </section>
+    <div class="sr" id="changes" role="status"></div>
+    <p id="filter-error" class="problem" role="alert" hidden></p>
+    <section aria-labelledby="title" class="report">
+      <div class="comparison">
+        <h2 id="title" data-copy="title">Cost per click</h2>
+        <div class="prices" id="prices">
+          <div class="price">
+            <span id="overall-name"></span>
+            <strong id="overall-cpc"></strong>
+            <span class="formula" id="overall-detail"></span>
+          </div>
+          <svg class="arrow" aria-hidden="true" viewBox="0 0 60 24" width="60" height="24">
+            <path d="M1 12h55M45 1l12 11-12 11" fill="none" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <div class="price selected">
+            <bdi id="focus-name"></bdi>
+            <strong id="focus-cpc"></strong>
+            <span class="formula" id="focus-detail"></span>
+          </div>
+        </div>
+        <p id="insight"></p>
+      </div>
+      <figure class="composition">
+        <figcaption>
+          <span class="key"><i aria-hidden="true"></i><bdi id="chart-name"></bdi></span>
+          <span class="key rest"><i aria-hidden="true"></i><span data-copy="other">Other targets</span></span>
+        </figcaption>
+        <div class="bar-caption">
+          <span data-copy="spend">Spend</span><span id="spend-pct"></span>
+        </div>
+        <svg aria-hidden="true" viewBox="0 0 1000 192" preserveAspectRatio="none" id="flow">
+          <defs>
+            <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse">
+              <path d="M-1 1l2-2M0 12L12 0m-1 13 2-2" stroke="var(--shade)" stroke-width="3"/>
+            </pattern>
+          </defs>
+          <path fill="var(--wash)" id="band"></path>
+          <path fill="url(#hatch)" d="M0 0H1000V32H0ZM0 160H1000V192H0Z"></path>
+          <rect id="spend-bar" y="0" height="32" width="0"/>
+          <rect id="clicks-bar" y="160" height="32" width="0"/>
+          <path id="edge" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
+        </svg>
+        <div class="bar-caption">
+          <span data-copy="clicks">Clicks</span><span id="clicks-pct"></span>
+        </div>
+        <p id="distribution"></p>
+      </figure>
+    </section>
+    <section class="evidence" aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading" data-copy="evidence">Conversion evidence</h2>
+      <p id="outcome"></p>
+    </section>
+    <section class="ledger" aria-labelledby="ledger-title">
+      <div class="ledger-heading">
+        <h2 id="ledger-title" data-copy="ledger" tabindex="-1">Campaign details</h2>
+        <p id="scope"></p>
+        <button type="button" class="bordered" id="share" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h10v13H5zM9 8V3h10v13h-4M8 12h4m-4 4h4"/></svg>
+          <span data-copy="share">Preview summary</span>
+        </button>
+      </div>
+      <div id="table-wrap">
+        <table>
+          <caption class="sr" data-copy="table">All input rows and the reasons for exclusions</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-copy="campaign">Campaign</th>
+              <th scope="col" data-copy="spend">Spend</th>
+              <th scope="col" data-copy="clicks">Clicks</th>
+              <th scope="col" data-copy="cpc">CPC</th>
+              <th scope="col" data-copy="results">Reported results</th>
+              <th scope="col" data-copy="scope">Market comparison</th>
+            </tr>
+          </thead>
+          <tbody id="campaigns"></tbody>
+        </table>
+        <nav class="pagination" id="paging" aria-label="Pages" data-label="pages" hidden>
+          <button type="button" id="prev" class="bordered" data-copy="prev">Previous</button>
+          <span id="page" role="status"></span>
+          <button type="button" id="next" class="bordered" data-copy="next">Next</button>
+        </nav>
+      </div>
+    </section>
+    <details class="method">
+      <summary data-copy="method">How to read the comparison</summary>
+      <p data-copy="basis"></p>
+      <p data-copy="timing"></p>
+      <p id="limitations" data-copy="limitations"></p>
+      <a href="https://help.openai.com/en/articles/20001214-measuring-campaign-performance-in-ads-manager" target="_blank" rel="noopener noreferrer">
+        <span data-copy="help">Ads Manager reporting guide</span> <span aria-hidden="true">↗</span>
+      </a>
+    </details>
+  </main>
+  <footer class="shell">
+    <span data-copy="offline">Processed in this tab. No data sent.</span>
+    <a id="calculator" href="https://lslabs.tw/en/chatgpt-ads-calculator/" target="_blank" rel="noopener noreferrer">
+      <span data-copy="calculator">Explore public cases at LS-Labs</span> <span aria-hidden="true">↗</span>
+    </a>
+  </footer>
+  <dialog id="import-panel" aria-labelledby="import-title">
+    <div class="sheet">
+      <button type="button" class="close" aria-label="Close" data-label="close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+      <h2 id="import-title" data-copy="import">Import CSV</h2>
+      <p data-copy="intro"></p>
+      <div class="file-actions">
+        <label class="bordered file">
+          <input type="file" id="file" accept=".csv,text/csv,text/plain">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6V4h7l3 3h8v13H3V6Zm0 4h18"/></svg>
+          <span data-copy="file">Choose CSV</span>
+        </label>
+        <button type="button" id="template" data-copy="template">Download template</button>
+      </div>
+      <div class="input-heading">
+        <label for="csv" data-copy="paste">Paste or edit CSV</label>
+        <button type="button" id="fill-example" data-copy="loadExample">Use example</button>
+      </div>
+      <textarea id="csv" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" translate="no" aria-describedby="format load-error" placeholder="campaign,market,currency,spend,clicks&#10;Spring,ES,EUR,210.00,150"></textarea>
+      <button type="button" id="map-open" aria-expanded="false" aria-controls="matching" data-copy="match">Match columns</button>
+      <section id="matching" hidden>
+        <p class="hint" id="mapping-note"></p>
+        <div id="matches"></div>
+        <p class="hint" data-copy="mapHelp"></p>
+        <div class="file-actions">
+          <button type="button" class="bordered" id="map-prepare" data-copy="prepare">Prepare CSV</button>
+          <button type="button" id="map-save" data-copy="recipe">Save mapping</button>
+        </div>
+      </section>
+      <p id="load-error" class="problem" role="alert" hidden></p>
+      <p class="hint" id="format" data-copy="format"></p>
+      <details class="guide">
+        <summary data-copy="fields">Column guide</summary>
+        <p><code>campaign, market, currency, spend, clicks</code></p>
+        <p data-copy="required"></p>
+        <p><code>event, results, tracking</code></p>
+        <p data-copy="events"></p>
+        <p><code>age_hours, click_days, view_days</code></p>
+        <p data-copy="age"></p>
+        <p><code>start_date, end_date, level</code></p>
+        <p data-copy="periodGuide"></p>
+      </details>
+      <div class="apply-row">
+        <button id="apply" type="button" class="primary" data-copy="apply">Compare campaigns</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="share-panel" aria-labelledby="share-title">
+    <div class="sheet">
+      <button type="button" class="close" aria-label="Close" data-label="close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+      </button>
+      <h2 id="share-title" data-copy="share">Preview summary</h2>
+      <p data-copy="review"></p>
+      <canvas id="brief" width="1200" height="630" aria-hidden="true"></canvas>
+      <label for="summary" data-copy="markdown">Markdown</label>
+      <textarea id="summary" rows="5" readonly autocomplete="off" spellcheck="false"></textarea>
+      <div class="file-actions">
+        <button type="button" id="save-image" class="primary" data-copy="image">Save image</button>
+        <button type="button" id="copy" class="bordered" data-copy="copy">Copy text</button>
+        <button type="button" id="save-md" data-copy="save">Save .md</button>
+      </div>
+      <p id="feedback" role="status"></p>
+    </div>
+  </dialog>
+</body>
+</html>

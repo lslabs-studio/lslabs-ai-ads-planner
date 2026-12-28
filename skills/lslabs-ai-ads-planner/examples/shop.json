@@ -1,0 +1,34 @@
+{
+  "offer": "Taiwan repairable commuter bags",
+  "market": "TW",
+  "trade": "shop",
+  "kind": "order",
+  "currency": "TWD",
+  "budget": 30000,
+  "margin": 600,
+  "fee": 0,
+  "spent": 0,
+  "tracking": "unknown",
+  "availability": "unknown",
+  "risk_cap": null,
+  "ideas": [
+    {
+      "intent": "Compare a repairable bag for daily train travel",
+      "hint": "Commuters comparing long-term bag repair options.",
+      "headline": "A commuter bag you can repair",
+      "body": "See what can be repaired before choosing your bag.",
+      "landing": "Repair terms and eligible parts",
+      "evidence": "Repairable commuter bags",
+      "exclude": "DIY repair instructions"
+    },
+    {
+      "intent": "Replace a worn-out work bag",
+      "hint": "Someone choosing a replacement work bag after a zipper breaks.",
+      "headline": "Replacing a work bag?",
+      "body": "Compare repair options for your next commuter bag.",
+      "landing": "Bag comparison and repair service",
+      "evidence": "Repairable commuter bags",
+      "exclude": "Looking only for spare parts"
+    }
+  ]
+}

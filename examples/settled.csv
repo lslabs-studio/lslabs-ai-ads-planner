@@ -1,0 +1,4 @@
+campaign,market,currency,spend,clicks,event,results,tracking,age_hours,click_days,view_days,start_date,end_date,level
+Example A,US,USD,120,20,order,2,on,400,7,1,2026-10-01,2026-10-31,campaign
+Example B,US,USD,80,80,order,3,on,410,7,1,2026-10-01,2026-10-31,campaign
+Example C,CA,USD,240,800,order,,off,410,7,1,2026-10-01,2026-10-31,campaign

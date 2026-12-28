@@ -1,0 +1,16 @@
+# Campaign brief and interpretation
+
+Copy the shape of [shop.json](examples/shop.json), replacing every sample value. Keep the brief in the user's working directory. Never send it to the public calculator. Only Python 3.10+ is needed. From the Skill folder:
+
+```sh
+python -B -X utf8 scripts/strategy.py examples/shop.json --offline --out rehearsal
+```
+
+- `offer` is the actual product. `market` is a two-letter target country. `trade` uses the values in [SKILL.md](SKILL.md). `kind` is order or lead. For leads `close` means whole inquiries per order, never a percentage. Use null if unknown. Set `margin` to contribution per order after non-ad variable costs or null. Never use revenue as margin.
+- `budget` includes `fee` and media already `spent`. Use actual currency units. Use whole amounts for TWD and JPY, at most two decimals elsewhere. Assume zero past spend only for a new experiment. Unknown fees require a labeled zero-fee scenario with availability unknown. If total budget is unknown, give a conditional plan without amounts. `risk_cap` is the total media exposure the user explicitly accepts for this trial, including media already spent. Never infer it from the budget. A cap is not a target. The trial event target includes prior spend and all fixed fees. The full-envelope target and CPC scenarios are reported separately. Sources with only a month retain month-level dates.
+- `availability` and `tracking` can be "verified" only with confirmed market/account/policy access and tested attribution for this one event respectively. Otherwise use "unknown". For ongoing campaigns `settled` must be a boolean. Use `events: null` if not measured. A verified zero after settlement is distinct. Lead estimates still require downstream sales checks.
+- Each idea requires intent, hint, headline, body, landing, evidence and exclude. Evidence is a verifiable product fact. Exclude is a test case for reviewers, not a platform feature. [Hints](https://help.openai.com/en/articles/20001211-creating-ad-groups-for-chatgpt-ads) describe relevance, never guarantee delivery. Use independent, mutually comparable tests for hypothetical equal caps. [Campaign budgets](https://help.openai.com/en/articles/20001210-creating-campaigns-for-chatgpt-ads) operate at campaign level. Daily budgets can fluctuate. Check limits and campaign settings separately.
+- The model assumes a flat price per click. Round clicks down and required orders up. Full-budget scenarios compare the original envelope to each reported price and rate together. Trade matches require a defined category. Report both unique source URLs and rows. Only identify well-matched evidence as local. Cases may share publishers, timing, selection and measurement bias.
+- Require an actual tracking test before proposing spend. Stop at the cap, broken tracking, any unresolved attribution window or verified losses beyond the economics. Check current reports before another trial. A positive test ceiling is just an upper bound for a controlled comparison, never automatic approval. No optimization claim or guarantee.
+
+Example result on the bundled snapshot: 50 orders required. No matching local pairs. Check checkout tracking before any test. To report a bug, supply a synthetic input and the expected total. [Public data and license](https://lslabs.tw/en/chatgpt-ads-calculator/) · LS-Labs · CC BY 4.0.

@@ -1,0 +1,9 @@
+{
+  "columns": {
+    "campaign": "project",
+    "market": "audience",
+    "spend": "cost_(€)",
+    "clicks": "link_taps"
+  },
+  "defaults": { "currency": "EUR" }
+}

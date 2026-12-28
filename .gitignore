@@ -1,0 +1,12 @@
+node_modules/
+runs/
+*.tgz
+.env
+.env.*
+*.log
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+ci-viewer.html
+review-build.html
