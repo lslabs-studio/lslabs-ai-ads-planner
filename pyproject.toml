@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lslabs-ai-ads-planner"
+version = "0.5.0rc1"
+description = "Filter public ChatGPT Ads cases and check a budget or settled results offline"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT AND CC-BY-4.0"
+license-files = ["LICENSE", "DATA.md"]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/lslabs-studio/lslabs-ai-ads-planner"
+
+[project.scripts]
+lslabs-ads-cases = "lslabs_ads.scripts.cases:main"
+lslabs-ads-plan = "lslabs_ads.scripts.strategy:main"
+lslabs-ads-benchmark = "lslabs_ads.scripts.benchmark:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["skills/lslabs-ai-ads-planner"]
+
+[tool.hatch.build.targets.wheel.sources]
+"skills/lslabs-ai-ads-planner" = "lslabs_ads"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/*.md", "/LICENSE", "/pyproject.toml", "/skills", "/tests", "/tools", "/scripts", "/.github/workflows",
+    "/examples", "/docs", "/*.mjs", "/*.json", "/.jscpd.json", "/.gitignore",
+]
+
+[tool.ruff.lint]
+select = [
+    "F", "E9", "B", "C90", "SIM", "ERA", "T20", "ARG", "S110", "S112", "BLE",
+    "FIX", "PIE", "RET", "PERF", "RUF100", "PLR0911", "PLR0912", "PLR0913", "PLR0915",
+    "I", "C4", "PLW1510", "TRY004",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 20
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50

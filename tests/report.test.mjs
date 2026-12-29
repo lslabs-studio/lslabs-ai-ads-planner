@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../engine/csv.js';
-import '../engine/check.js';
+import '../tools/adsbench/engine/csv.js';
+import '../tools/adsbench/engine/check.js';
 
 const {example, compare, parseCSV, share} = globalThis.AdsBench;
 const base = {

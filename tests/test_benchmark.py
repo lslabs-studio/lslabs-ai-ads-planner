@@ -3,8 +3,8 @@ import io
 import json
 import sys
 import unittest
-from unittest.mock import patch
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "lslabs-ai-ads-planner" / "scripts"))
 import benchmark
@@ -32,6 +32,81 @@ def refused(*argv):
 
 
 class Benchmark(unittest.TestCase):
+    def test_stop_amount_is_the_first_spendable_unit_that_triggers_the_rule(self):
+        for trade, close, margin, currency, results, before, trigger in [
+            ("shop", "1", "100", "USD", "6", "1457.06", "1457.07"),
+            ("education", "3.5", "100", "USD", "0", "85.71", "85.72"),
+            ("education", "3.5", "500", "TWD", "0", "428", "429"),
+            ("shop", "1", "10.20", "USD", "0", "30.59", "30.60"),
+            ("shop", "1", "10.001", "KWD", "0", "30.002", "30.003"),
+        ]:
+            with self.subTest(currency=currency, trigger=trigger):
+                args = ["--trade", trade, "--close", close, "--currency", currency,
+                        "--budget", "5000", "--margin", margin, "--results", results]
+                report = run(*args, "--spent", before)
+                event = "order" if trade == "shop" else "lead"
+                self.assertEqual(report["running"]["state"], "behind")
+                self.assertEqual(report["running"][f"stop_at_unless_another_{event}_comes"], float(trigger))
+                self.assertEqual(run(*args, "--spent", trigger)["running"]["state"], "stop")
+                if results == "0":
+                    self.assertEqual(report["trial"][f"stop_if_no_{event}_after_spending"], float(trigger))
+
+    def test_missing_exact_market_code_does_not_rule_out_a_regional_report(self):
+        report = run("--trade", "marketing", "--market", "ES", "--budget", "1000", "--margin", "500", "--close", "5")
+        self.assertIn("exact", report["market_note"])
+        self.assertIn("region", report["market_note"])
+        self.assertNotIn("Check the country code", report["market_note"])
+
+    def test_one_cent_loss_cannot_disappear_inside_a_rounded_average(self):
+        result = run("--trade", "shop", "--budget", "1000000000", "--margin", "1",
+                     "--spent", "999999999.01", "--results", "999999999")
+        self.assertEqual(result["running"]["net_contribution"], -0.01)
+        self.assertEqual(result["running"]["state"], "behind")
+        leads = run("--trade", "software", "--close", "3", "--budget", "500", "--margin", "101", "--currency", "TWD")
+        self.assertEqual(leads["where_you_land"]["one_lead_may_cost_in_ads"], 33)
+
+    def test_ranged_click_price_cannot_win_on_a_single_midpoint(self):
+        report = run("--trade", "software", "--close", "1", "--budget", "10000", "--margin", "10000", "--currency", "INR")
+        self.assertEqual(report["where_you_land"]["sensitive_to_cpc_range"], ["clueless-company"])
+
+    def test_actual_cost_uses_contribution_instead_of_the_full_budget_target(self):
+        args = ["--trade", "shop", "--budget", "110", "--margin", "100", "--spent", "70", "--results", "1"]
+        report = run(*args)
+        unit = report["where_you_land"]
+        self.assertEqual(unit["one_order_may_cost_in_ads"], 100)
+        self.assertEqual(unit["max_blended_cost_per_event"], 100)
+        self.assertEqual(unit["max_media_cost_per_event_at_target"], 55)
+        self.assertEqual(report["running"]["state"], "ahead")
+        self.assertEqual(report["running"]["net_contribution"], 30)
+        self.assertEqual(run(*args, "--fee", "30")["running"]["net_contribution"], 0)
+        losing = run(*args, "--fee", "30.01")["running"]
+        self.assertEqual(losing["net_contribution"], -0.01)
+        self.assertEqual(losing["state"], "behind")
+        exceeded = run(*args, "--spent", "110.01")["running"]
+        self.assertEqual(exceeded["overspend"], 0.01)
+        self.assertEqual(exceeded["ad_budget_left"], 0)
+        self.assertEqual(exceeded["state"], "budget exceeded")
+
+    def test_stop_guard_uses_the_upper_tail_only_once_it_can_bind(self):
+        with patch.object(benchmark, "most_plausible", side_effect=AssertionError("unused bound")):
+            self.assertEqual([benchmark.stop_line(n, 1) for n in range(6)], [3, 5, 7, 9, 11, 13])
+        self.assertAlmostEqual(benchmark.stop_line(6, 1), 14.5706188703)
+        args = ["--trade", "shop", "--budget", "5000", "--margin", "100", "--results", "6"]
+        self.assertEqual(run(*args, "--spent", "1457.06")["running"]["state"], "behind")
+        self.assertEqual(run(*args, "--spent", "1457.07")["running"]["state"], "stop")
+
+    def test_no_order_scenario_mixes_visits_with_click_denominators(self):
+        result = run(*SHOP)
+        self.assertEqual(result["published_figures"]["order_rate"]["count"], 11)
+        self.assertEqual(result["published_figures"]["cost_per_click_TWD"]["count"], 144)
+        self.assertEqual(result["coverage"]["positive_paired"], 2)
+        self.assertEqual(result["coverage"]["positive_with_spend"], 0)
+
+    def test_money_precision_and_close_validation_match_the_brief(self):
+        for flags in [("--fee", "1.5"), ("--margin", "0.4"), ("--close", "2")]:
+            self.assertTrue(refused(*SHOP, *flags))
+        self.assertTrue(refused("--trade", "education", "--budget", "10", "--margin", "1", "--close", "0.8"))
+
     def test_default_never_needs_the_network_even_when_a_connection_exists(self):
         with patch("benchmark.urllib.request.urlopen", side_effect=AssertionError("offline")):
             got = run(*SHOP[:-1])
@@ -64,6 +139,21 @@ class Benchmark(unittest.TestCase):
         self.assertFalse(got["source"]["live"])
         self.assertIn("outage", got["source"]["why"])
         self.assertTrue(refused(*SHOP, "--live"))
+
+    def test_refresh_requires_at_least_the_bundled_scope_and_currency_coverage(self):
+        data, _ = benchmark.load("en", True)
+        rates = {**data["rates"]}
+        del rates["TWD"]
+        rows = [dict(row, currency="USD") if row["currency"] == "TWD" else row for row in data["cases"]]
+        for updated in ({"cases": rows, "rates": rates}, {**data, "cases": data["cases"][:-1]},
+                        {**data, "rates": {**data["rates"], "date": "2025-10-01"}}):
+            with patch("benchmark.urllib.request.urlopen", return_value=io.BytesIO(b"<html>")), \
+                    patch("benchmark.parse", return_value=updated):
+                selected, source = benchmark.load("en", False)
+            self.assertFalse(source["live"])
+            self.assertIn("TWD", selected["rates"])
+            self.assertEqual(selected["cases"], data["cases"])
+
 
     def test_small_budgets_do_not_round_a_required_fractional_order_down(self):
         got = run(*SHOP, "--budget", "800", "--margin", "600", "--cpc", "100", "--rate", "18%")

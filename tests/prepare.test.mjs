@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import '../engine/csv.js';
-import '../engine/check.js';
+import '../tools/adsbench/engine/csv.js';
+import '../tools/adsbench/engine/check.js';
 
 const header='campaign,market,currency,spend,clicks';
 const sample='Project,Audience,Cost (€),Link taps,Secret Note,Conversions\n"Coats, winter",ES,10.05,1,Private,8\nSummer,GB,25,10,Client,5';
@@ -53,4 +53,15 @@ test('date range and reporting level cannot silently change between rows',()=>{
   }
   assert.equal(parseCSV([head,one,second].join('\n')).length,2);
   assert.throws(()=>mapCSV([head,one,second.replace('campaign','ad')].join('\n'),{columns:columns(head+'\n'+one).suggested}));
+});
+
+test('prepared spreadsheet cells cannot start with a formula',()=>{
+  const mapping = {columns: columns(header+'\nOK,US,USD,1,1').suggested};
+  for (const label of ['=1+1','  +1','@A','-1','\t=1','＝1','＋1','＠A','－1']) {
+    const source = header+'\n"'+label+'",US,USD,1,1';
+    assert.throws(()=>mapCSV(source,mapping),/formula/i, label);
+  }
+  const source = header+',level\nOK,US,USD,1,1,=1';
+  assert.throws(()=>mapCSV(source,mapping),/formula/i);
+  assert.match(mapCSV(header+'\nUS-Q1,US,USD,1,1',mapping),/US-Q1/);
 });

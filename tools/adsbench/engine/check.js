@@ -173,6 +173,10 @@
   }
 
   function quote(value) {
+    // Preparing CSV is the only path that writes user-supplied cells back to a spreadsheet.
+    if (/^[\s\p{Cf}]*[=+@-]/u.test(value.normalize('NFKC'))) {
+      throw new Error('Rename cells that start like a spreadsheet formula before preparing CSV.');
+    }
     return /[,"\n]/u.test(value) ? '"'+value.replaceAll('"','""')+'"' : value;
   }
 

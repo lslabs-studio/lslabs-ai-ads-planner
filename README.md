@@ -2,37 +2,36 @@
 
 **English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-**How many orders would pay for your first ChatGPT Ads campaign?**
+**How much evidence is there for ChatGPT Ads in your market?** Check the [public campaign data](skills/lslabs-ai-ads-planner/data/cases.json) first. Then use your own costs and settled results to calculate how many orders would cover the spend.
 
-Give your AI agent a product, a budget and what you earn per order. Get two ads, a break-even target and a decision on what to test first.
+The 2026-12-25 snapshot contains **214 reports from 173 source URLs**. Only **9** pair a click price with an order rate per click. Seven report zero. Both positive cases lack spend. Six of the nine cover ecommerce, none in Taiwan. These reports cannot forecast your return. [Inspect the denominators and sources](DATA.md).
 
-## Try it on your business
+## Try it offline
 
-Open this folder in Claude Code or Codex with **Python 3.10+**. Start with one message.
-
-> I sell repairable commuter bags in Taiwan. My ad budget is NT$30,000. Each order leaves NT$600 before ads, with no other fees. Write two ChatGPT ads. Should I run them?
-
-### What comes back
-
-**50 extra orders to break even.** Keep the budget in reserve until you can track a paid order and set a limit for the first test.
-
-| When someone asks… | Try this headline | Send them to |
-|---|---|---|
-| “Which bag will last through years of commuting?” | A commuter bag you can repair | Repair terms and eligible parts |
-| “The zipper broke. Should I replace my bag?” | Replacing a work bag? | Bag comparison and repair options |
-
-**Why wait?** Of 214 public reports in the sample, nine pair a click cost with an order rate. None covers ecommerce in Taiwan. A small test with a spending cap can answer what the published cases leave open.
-
-## Run the numbers
+From the extracted project use Python 3.10+ with the standard library. The first command counts comparable reports. The second runs an invented Taiwan shop brief in a new folder.
 
 ```sh
-python -B -X utf8 skills/lslabs-ai-ads-planner/scripts/strategy.py skills/lslabs-ai-ads-planner/examples/shop.json --offline --out trial
+python skills/lslabs-ai-ads-planner/scripts/cases.py --kind order --paired --format summary
+python skills/lslabs-ai-ads-planner/scripts/strategy.py --example --out trial
 ```
 
-Read the decision in `trial/plan.txt`. Share the case counts in `trial/share.md`. Omit `--offline` to check for fresh data.
+**The sample needs 50 orders** to cover NT$30,000 at NT$600 contribution per order. Open `trial/plan.txt` to see the `hold` decision. Eligibility, tracking and a trial spending limit remain unconfirmed. Replace [the example](skills/lslabs-ai-ads-planner/examples/shop.json) with your own inputs. Keep `evidence.json` private.
 
-## Come back after the first orders
+## Install the commands
 
-Give your agent the spend, fees and settled orders. Ask how many more sales the test needs and when to stop.
+In a fresh virtual environment run the first line at the project root. Installation may fetch build tools. Run the remaining commands from any directory in that environment.
 
-[How the math works](skills/lslabs-ai-ads-planner/strategy.md) · [Public data](DATA.md) · [More examples](EXAMPLES.md) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE) · [LS-Labs](https://lslabs.tw/en/)
+```sh
+python -m pip install .
+lslabs-ads-cases --kind signup --format csv
+lslabs-ads-plan --example
+lslabs-ads-benchmark --trade shop --budget 110 --margin 100 --spent 70 --results 1
+```
+
+In the last example one settled order contributes **USD 30 after advertising costs**. The unspent budget is USD 40. Spending the full USD 110 would require two orders to break even. [See how fees, leads and stop thresholds work](skills/lslabs-ai-ads-planner/strategy.md).
+
+Only `--live` on the plan or benchmark commands requests the public LS-Labs page. Neither connects to an ad account. For ad drafts an optional AI host can follow [the Skill](skills/lslabs-ai-ads-planner/SKILL.md). The scripts check supplied data and copy.
+
+**Already have a campaign CSV?** Open [the separate CSV viewer](tools/adsbench/index.html) locally after extracting the ZIP. It compares reports in English or Traditional Chinese. [See examples and the optional Node CLI](EXAMPLES.md).
+
+[MIT code](LICENSE) · [CC BY 4.0 data](DATA.md) · [Privacy](SECURITY.md) · [Contributing](CONTRIBUTING.md)

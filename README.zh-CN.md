@@ -2,37 +2,36 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [日本語](README.ja.md)
 
-**第一次投放 ChatGPT 广告，要多卖多少单才能回本？**
+**你的市场有多少 ChatGPT 广告案例可以参考？** 先看[公开数据](skills/lslabs-ai-ads-planner/data/cases.json)，再用自己的成本和已结算订单，算一算还差几笔才能回本。
 
-告诉 AI 你卖什么、预算有多少、每单能留下多少钱。它会写出两组广告，算出回本门槛，再帮你决定先测什么。
+2026-12-25 的快照收录了 **214 份报告，来自 173 个来源网址**。只有 **9 份**同时给出了点击成本和按点击计算的订单转化率。7 份为零，有成交的 2 份都缺少花费数据。9 份中有 6 份电商案例，没有台湾电商案例。这些样本无法预测你的回报。[查看统计口径和来源](DATA.md)。
 
-## 用自己的生意试试
+## 离线试算
 
-用 Claude Code 或 Codex 打开项目，准备好 **Python 3.10 或更高版本**，直接告诉它你的需求。
-
-> 我在台湾卖可以维修的通勤包。广告预算是 3 万新台币，每单扣除变动成本后剩 600 新台币，没有其他费用。帮我写两组 ChatGPT 广告，看看值不值得投。
-
-### 你会得到什么
-
-**用完整笔预算，需要多卖 50 单才能回本。** 先保留预算，确认付款订单能被准确追踪，再设定第一轮测试的支出上限。
-
-| 买家在问什么 | 可以尝试的标题 | 详情页需要回答 |
-|---|---|---|
-| 每天通勤，哪款包能用久一点？ | 可以维修的通勤包 | 哪些部件能修，怎么送修 |
-| 拉链坏了，该换包吗？ | 该换通勤包了吗？ | 款式差异和维修选项 |
-
-**为什么先等等？** 示例收录了 214 份公开报告，其中 9 份同时提供单次点击成本和订单转化率，没有一份来自台湾电商。下一步可以用一笔有上限的小额测试，了解自己的获客成本。
-
-## 运行试算
+解压后，在项目根目录使用 Python 3.10 及以上版本运行，无需额外安装依赖。第一行统计可比案例，第二行用虚构的台湾店铺示例生成结果，保存在新文件夹里。
 
 ```sh
-python -B -X utf8 skills/lslabs-ai-ads-planner/scripts/strategy.py skills/lslabs-ai-ads-planner/examples/shop.json --offline --out trial
+python skills/lslabs-ai-ads-planner/scripts/cases.py --kind order --paired --format summary
+python skills/lslabs-ai-ads-planner/scripts/strategy.py --example --out trial
 ```
 
-在 `trial/plan.txt` 中查看决策，用 `trial/share.md` 向同事分享案例统计。去掉 `--offline` 会先查询最新数据。
+**示例需要新增 50 笔订单才能回本。** 预算为 30,000 新台币，每笔订单在扣除广告费前贡献 600 新台币。`trial/plan.txt` 显示 `hold`，因为投放资格、订单跟踪和试投上限还没确认。可以复制[示例](skills/lslabs-ai-ads-planner/examples/shop.json)并替换成自己的数据。`evidence.json` 包含业务数据，请保存在本地。
 
-## 收到第一批订单后
+## 安装命令行工具
 
-把已花金额、费用和结算后的订单数交给 AI，重新计算还差多少单，以及什么时候该停。
+在新的虚拟环境中，从项目根目录执行第一行。安装时可能下载构建工具。后三行可以在同一环境下的任意目录运行。
 
-[计算方法](skills/lslabs-ai-ads-planner/strategy.md) · [公开数据](DATA.md) · [更多示例](EXAMPLES.md) · [参与开发](CONTRIBUTING.md) · [MIT](LICENSE) · [LS-Labs](https://lslabs.tw/)
+```sh
+python -m pip install .
+lslabs-ads-cases --kind signup --format csv
+lslabs-ads-plan --example
+lslabs-ads-benchmark --trade shop --budget 110 --margin 100 --spent 70 --results 1
+```
+
+最后一个例子中已花费 70 美元，一笔已结算订单贡献 100 美元，**扣除广告费后贡献 30 美元**。剩余预算为 40 美元。如果花完全部 110 美元，则需要两笔订单才能回本。[费用、销售线索和止损假设](skills/lslabs-ai-ads-planner/strategy.md)。
+
+只有规划或试算命令加上 `--live` 才会读取 LS-Labs 公开页面。程序不连接广告账户。如果需要文案，可以让 AI 助手参考 [Skill](skills/lslabs-ai-ads-planner/SKILL.md) 起草，程序检查给定的素材和数字。
+
+**已有广告 CSV？** 解压后在本地打开[独立报表工具](tools/adsbench/index.html)，支持英文和繁体中文。[操作示例和可选的 Node 命令](EXAMPLES.md)。
+
+[MIT 代码](LICENSE) · [CC BY 4.0 数据](DATA.md) · [隐私](SECURITY.md) · [如何贡献](CONTRIBUTING.md)

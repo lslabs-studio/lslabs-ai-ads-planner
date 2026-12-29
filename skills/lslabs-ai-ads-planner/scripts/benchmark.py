@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Place one business among published ChatGPT ads campaigns. Standard library only.
 
-The main estimates use fixed prices and whole orders. The historical section reproduces
-the LS-Labs calculator. Read the bundled snapshot by default, or use --live to refresh
+Use whole orders and the published CPC or both endpoints of a price range. The historical
+section retains older rounding rules. Read the bundled snapshot by default, or use --live to refresh
 the public page without sending your inputs.
 """
 import argparse
@@ -11,14 +11,20 @@ import math
 import re
 import sys
 import urllib.request
-from datetime import date
 from decimal import Decimal
-from urllib.parse import urlsplit
 from html.parser import HTMLParser
-from pathlib import Path
 
-PAGES = {"en": "https://lslabs.tw/en/chatgpt-ads-calculator/", "zh-TW": "https://lslabs.tw/chatgpt-ads-calculator/"}
-SNAPSHOT = Path(__file__).resolve().parent.parent / "data" / "cases.json"
+if __package__:
+    from . import cases, economics
+else:
+    import cases
+    import economics
+
+# Preserve the source-validation entry points used by callers of the original scripts.
+SNAPSHOT = cases.SNAPSHOT
+validate_source = cases.validate_source
+validate_case = cases.validate_case
+PAGES = {"en": cases.SOURCE, "zh-TW": "https://lslabs.tw/chatgpt-ads-calculator/"}
 SLACK = 1e-9
 FEWEST_CASES = 100  # A page with fewer campaigns than this was not read properly.
 ENOUGH = 5  # Fewer campaigns than this have no middle worth naming.
@@ -32,7 +38,7 @@ TRADES = {
 RESTRICTED = ("medical", "supplement", "legal", "finance", "single-property", "alcohol-tobacco-lottery")
 POLICY = "https://openai.com/policies/ad-policies/"
 MINIMUM = {"TWD": 360, "USD": 25, "JPY": 2500}  # Historical scenario floors from the calculator, never a current platform requirement.
-CENTS = {"TWD": 0, "JPY": 0}
+CENTS = economics.CENTS
 TELLER = {"own": "the advertiser", "client": "the agency that ran it", "openai": "OpenAI", "study": "a study of many advertisers"}
 
 
@@ -98,55 +104,11 @@ def tidy(row):
         "id": of["data-case"], "name": row["name"], "sells": row["what"], "market": of.get("data-market"),
         "industry": of.get("data-industry"), "kind": of.get("data-kind"), "by": of.get("data-by"),
         "published": of.get("data-when"), "currency": of.get("data-currency"),
-        # One price, or the middle of a published range on a scale of equal steps.
-        "cpc": math.sqrt(ends[0] * ends[1]) if ends else price,
+        "cpc": price, "cpc_range": ends,
         "ctr": number("ctr") if "ctr" in plot else None, "rate": number("rate") if "rate" in plot else None,
+        "rate_base": of.get("data-base") if "rate" in plot else None,
         "spend": number("spend"), "cpa": number("cpa"), "note": note, "url": row["url"],
     }
-
-
-def valid_measure(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 1e12
-
-
-def validate_case(row, rates):
-    if not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k] for k in ("name", "url", "id", "published")):
-        raise ValueError("missing campaign fields")
-    stamp = row["published"]
-    if not re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", stamp):
-        raise ValueError("invalid publication date")
-    date.fromisoformat(stamp + "-01" if len(stamp) == 7 else stamp)
-    link = urlsplit(row["url"])
-    if link.scheme not in ("https", "http") or not link.hostname:
-        raise ValueError("missing campaign source")
-    if any(row.get(k) is not None for k in ("cpc", "spend", "cpa")) and row.get("currency") not in rates:
-        raise ValueError("missing conversion rate")
-    for key in ("cpc", "rate", "cpa", "ctr", "spend"):
-        number = row.get(key)
-        if number is not None and (not valid_measure(number) or (key in ("rate", "ctr") and number > 1)):
-            raise ValueError(f"invalid {key}")
-
-
-def validate_source(data):
-    rates, cases = data["rates"], data["cases"]
-    if not isinstance(cases, list) or len(cases) < FEWEST_CASES:
-        raise ValueError("too few campaigns")
-    if not isinstance(rates, dict) or "USD" not in rates or not isinstance(rates.get("date"), str):
-        raise ValueError("missing exchange rate table")
-    date.fromisoformat(rates["date"])
-    for key, value in rates.items():
-        if key != "date" and (not valid_measure(value) or value < 1e-9):
-            raise ValueError("bad conversion factor")
-    for case in cases:
-        validate_case(case, rates)
-    if len({case["id"] for case in cases}) != len(cases):
-        raise ValueError("repeated campaign ID")
-    if not any(case["cpc"] for case in cases):
-        raise ValueError("no CPC values")
-    for event in ("order", "lead"):
-        if not any(c["kind"] == event and c["rate"] is not None for c in cases):
-            raise ValueError(f"missing {event} rates")
-    return data
 
 
 def parse(html):
@@ -158,6 +120,7 @@ def parse(html):
 
 
 def load(lang, offline):
+    snapshot = cases.bundled(SNAPSHOT)
     problem = "bundled snapshot"
     if not offline:
         try:
@@ -167,11 +130,14 @@ def load(lang, offline):
                 if len(page) > 8_000_000:
                     raise ValueError("unexpectedly large response")
                 found = parse(page.decode("utf-8"))
+                if snapshot["rates"].keys() - found["rates"].keys():
+                    raise ValueError("public table omits bundled currencies")
+                if len(found["cases"]) < len(snapshot["cases"]) or found["rates"]["date"] < snapshot["rates"]["date"]:
+                    raise ValueError("public table is shorter or FX is older than the bundled snapshot")
             return found, {"live": True, "page": PAGES[lang]}
         except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
             problem = str(error)
-    found = validate_source(json.loads(SNAPSHOT.read_text(encoding="utf-8")))
-    return found, {"live": False, "why": problem, "snapshot_taken": found["taken"], "page": PAGES[lang]}
+    return snapshot, {"live": False, "why": problem, "snapshot_taken": snapshot["taken"], "page": cases.SOURCE}
 
 
 # --- the calculator's arithmetic ---------------------------------------------------------------
@@ -207,7 +173,18 @@ def most_plausible(orders):
 
 
 def stop_line(orders, worth):
-    return min(3 + 2 * orders, most_plausible(orders)) * worth
+    # For 0–5 events the historical linear guard is always tighter than the 99% bound.
+    linear = 3 + 2 * orders
+    return (linear if orders < 6 else min(linear, most_plausible(orders))) * worth
+
+
+def media_trigger(ask, count, floor):
+    """Return the first minor-unit spend that meets the model's all-in threshold."""
+    multiple = Decimal(str(stop_line(count, 1)))
+    all_in = multiple * Decimal(str(ask.margin)) / Decimal(str(ask.close))
+    media = max(floor, all_in - Decimal(str(ask.fee)))
+    scale = economics.factor(ask.currency)
+    return Decimal(math.ceil(media * scale)) / scale
 
 
 def plan(ask, cpc, unit):
@@ -219,12 +196,14 @@ def plan(ask, cpc, unit):
     return {"media": media, "clicks": clicks, "need": need, "need_rate": need / clicks if clicks else math.inf, "worth": margin / close * media / budget}
 
 
-def judge(spent, orders, worth, limit):
-    if spent >= limit - SLACK:
+def judge(cost, events, worth, limit, shortfall):
+    if cost >= limit:
         return "stop"
-    if orders >= 3 and spent / least_plausible(orders) <= worth:
+    if shortfall:
+        return "behind"
+    if events >= 3 and float(cost) / least_plausible(events) <= worth:
         return "grow"
-    return "ahead" if orders and spent / orders <= worth + SLACK else "behind"
+    return "ahead"
 
 
 def quantile(values, share):
@@ -239,7 +218,7 @@ def quantile(values, share):
 def money(value, currency):
     if 0 < abs(value) < 0.01:
         return value
-    return round(value, 0 if value >= 100 and CENTS.get(currency, 2) == 0 else 2)
+    return round(value, CENTS.get(currency, 2) if value >= 100 else max(2, CENTS.get(currency, 2)))
 
 
 def percent(share):
@@ -256,14 +235,28 @@ def spread(values, show):
 
 
 def running(ask, base, first, kind, currency):
-    """What the money spent so far says. `spent` is ad spend only, like the prices of a click."""
-    media, worth, limit = base["media"], base["worth"], max(first, stop_line(ask.results, base["worth"]))
-    state = "budget spent" if ask.spent >= media - SLACK else judge(ask.spent, ask.results, worth, limit)
+    """Model labels use all costs. Compare the fixed fee once, even early in the run."""
+    media = net_media(ask)
+    spent = Decimal(str(ask.spent))
+    fee = Decimal(str(ask.fee))
+    cost = spent + fee
+    worth = base["worth"]
+    limit = media_trigger(ask, ask.results, first)
+    current = economics.progress(cost, ask.results, ask.margin, Decimal(str(ask.close)), kind)
+    state = judge(cost, ask.results, worth, limit + fee, current["additional_events_to_date"])
+    if spent >= media:
+        state = "budget exceeded" if spent > media else "budget spent"
+    elif not spent:
+        state = "not started"
     return {
         "state": state, "too_early_to_call_it_a_success": ask.results < 3,
-        f"stop_at_unless_another_{kind}_comes": money(min(limit, media), currency), "ad_budget_left": money(max(0, media - ask.spent), currency),
+        **current,
+        f"stop_at_unless_another_{kind}_comes": float(min(limit, media)),
+        "ad_budget_left": float(max(0, media - spent)),
+        "overspend": float(max(0, spent - media)),
         f"paid_per_{kind}": money(ask.spent / ask.results, currency) if ask.results else None,
-        f"{kind}s_when_the_budget_ends_at_this_pace": round(ask.results * media / ask.spent, 1) if ask.spent else None, f"{kind}s_needed_to_pay_back": base["need"],
+        f"{kind}s_when_the_budget_ends_at_this_pace": round(ask.results * float(media) / ask.spent, 1) if ask.spent else None,
+        f"{kind}s_needed_to_pay_back": base["need"],
     }
 
 
@@ -280,8 +273,11 @@ def brief(case, into, currency):
     keep["by"] = TELLER.get(case["by"], case["by"])
     if case["cpc"]:
         keep[f"cost_per_click_{currency}"] = money(into(case["cpc"], case["currency"]), currency)
+    if case.get("cpc_range"):
+        keep[f"cost_per_click_range_{currency}"] = [money(into(p, case["currency"]), currency) for p in case["cpc_range"]]
     if case["rate"] is not None:
         keep[f"{case['kind']}_rate"] = percent(case["rate"])
+        keep["rate_base"] = case["rate_base"]
     if case["spend"]:
         keep[f"ad_spend_{currency}"] = money(into(case["spend"], case["currency"]), currency)
     return keep
@@ -293,25 +289,18 @@ def net_media(ask):
 
 def fixed_price(ask):
     """Budget includes fees. Only net media buys clicks, gross budget must be recovered."""
-    orders = math.ceil(Decimal(str(ask.budget)) / Decimal(str(ask.margin)))
-    events = math.ceil(orders * Decimal(str(ask.close)))
-    media = net_media(ask)
+    ratio = Decimal(str(ask.close))
+    scale = economics.factor(ask.currency)
+    amounts = (economics.units(getattr(ask, key), key, scale) for key in ("budget", "fee", "margin"))
+    limits = economics.limits(*amounts, ratio, scale)
     return {
-        "media": media, "orders": orders, "need": events,
-        "worth": float(media) / events,
+        **limits, "media": net_media(ask), "need": limits["events"],
+        "worth": float(Decimal(str(ask.margin)) / ratio),
     }
 
 
 def affordable(media, price):
     return int(Decimal(str(media)) // Decimal(str(price)))
-
-
-def case_clicks(media, case, rates, currency):
-    """Use the source price. A rounded converted CPC can lose a whole click at a boundary."""
-    origin = Decimal(str(rates[case["currency"]]))
-    target = Decimal(str(rates[currency]))
-    cost = Decimal(str(case["cpc"]))
-    return int((media * origin) // (cost * target))
 
 
 def threshold_rate(events, clicks):
@@ -326,36 +315,36 @@ def threshold_rate(events, clicks):
     return f"{whole // scale}.{whole % scale:0{digits}d}".rstrip("0").rstrip(".") + "%"
 
 
-def reaches(clicks, rate, target):
-    return clicks * Decimal(str(rate)) >= target
-
-
 def show_scenario(ask, base, cpc, alike):
     clicks = affordable(base["media"], cpc)
     events = base["need"]
-    reached = sum(reaches(clicks, case["rate"], events) for case in alike)
+    reached = sum(cases.reaches(clicks, case["rate"], events) for case in alike)
     view = {
         "cost_per_click": cpc, "clicks": clicks, f"{ask.kind}s_needed": events,
         "whole_orders_needed": base["orders"], "event_count_for_whole_orders": events,
         "result_rate_needed": threshold_rate(events, clicks),
-        "published_campaigns_that_reached_it": f"{reached} of {len(alike)}",
+        "published_click_rates_meeting_target_at_this_price": f"{reached} of {len(alike)}",
     }
     if ask.rate is not None:
-        covered = reaches(clicks, ask.rate, events)
+        covered = cases.reaches(clicks, ask.rate, events)
         view[f"{ask.kind}s_at_your_rate"] = float(clicks * Decimal(str(ask.rate)))
         view["pays_back_at_your_rate"] = covered
         view["whole_orders_covered_at_your_rate"] = covered
     return view
 
 
-def historical(ask, looks, both):
+def historical(ask, looks, both, into):
+    def price(row):
+        value = row["cpc"] or math.sqrt(math.prod(row["cpc_range"]))
+        return into(value, row["currency"])
+
     unit = 10 ** -CENTS.get(ask.currency, 2)
     plans = {name: plan(ask, cpc, unit) for name, cpc in looks.items()}
     values = next(iter(plans.values()))
     price_limit = values["media"] / values["need"]
-    old = sum(row["rate"] * price_limit >= price - SLACK for row, price in both)
+    old = sum(row["rate"] * price_limit >= price(row) - SLACK for row in both)
     return {
-        "method": "Legacy comparison only. Nearest click, fractional targets and continuous price assumptions.",
+        "method": "Legacy comparison only. Nearest click, fractional targets and geometric midpoints for CPC ranges.",
         "scenarios": {name: {"rounded_clicks": row["clicks"], "fractional_target": row["need"]}
                       for name, row in plans.items()},
         "cases_meeting_legacy_target": f"{old} of {len(both)}",
@@ -374,72 +363,109 @@ def click_prices(ask, paid):
     return looks
 
 
+def matched_price_results(rows, base, rates, currency):
+    wins, uncertain = [], []
+    for row in rows:
+        bounds = cases.click_bounds(base["media"], row, rates, currency)
+        result = cases.covers(bounds, row["rate"], base["need"])
+        if result:
+            wins.append(row)
+        elif result is None:
+            uncertain.append(row["id"])
+    return wins, uncertain
+
+
+def compare_pairs(base, rows, wins, uncertain, selection):
+    kind, industry, shares = selection
+    ordered = sorted(wins, key=lambda row: row["industry"] != industry)
+    same = sum(row["industry"] == industry for row in rows)
+    same_wins = sum(row["industry"] == industry for row in wins)
+    return {
+        f"one_{kind}_may_cost_in_ads": base["max_blended_cost_per_event"],
+        "max_blended_cost_per_event": base["max_blended_cost_per_event"],
+        "max_media_cost_per_event_at_target": base["max_media_cost_per_event_at_target"],
+        "published_campaigns_that_would_pay_back_for_you": f"{len(wins)} of {len(rows)}",
+        "sensitive_to_cpc_range": uncertain,
+        "reading": "These counts replay reported prices and rates. They do not estimate a chance of success.",
+        "the_ones_that_would": [{"name": row["name"], "trade": row["industry"], "url": row["url"]}
+                               for row in one_each(ordered)[:3]],
+        "of_them_in_the_same_trade": f"{same_wins} of {same}" if industry else None,
+        f"campaigns_without_a_single_{kind}": f"{sum(rate == 0 for rate in shares)} of {len(shares)}",
+        "compared_with": f"{len(shares)} {kind} rates per click across trades and markets. {len(rows)} include a click price or range.",
+    }
+
+
+def closest(ask, rows, into, industry):
+    def near(row):
+        return (not cases.has_price(row) and row["rate"] is None, row["industry"] != industry,
+                row["kind"] != ask.kind or row["rate"] is None, row["market"] != ask.market)
+
+    relevant = [row for row in rows if (industry and row["industry"] == industry) or row["market"] == ask.market
+                or (row["kind"] == ask.kind and row["rate"] is not None)]
+    ranked = sorted(sorted(relevant, key=lambda row: row["published"], reverse=True), key=near)
+    return [brief(row, into, ask.currency) for row in one_each(ranked)[:ask.show]]
+
+
+def trial(ask, base, first, price, shares):
+    kind, media = ask.kind, base["media"]
+    fits = first <= media
+    later = {n: media_trigger(ask, n, first) for n in (1, 2, 3)}
+    clicks = affordable(min(first, media), price)
+    upper = round(clicks * quantile(shares, 0.75), 1) if len(shares) >= ENOUGH else None
+    return {
+        f"stop_if_no_{kind}_after_spending": float(first) if fits else None, "fits_the_budget": fits,
+        "click_price_assumption": price,
+        "clicks_by_then": clicks, f"{kind}s_at_75th_percentile_rate": upper,
+        "then_stop_at": {f"{n} {kind}{'s' if n > 1 else ''}": float(line) if line <= media else "the budget ends first"
+                         for n, line in later.items()} if fits else None,
+    }
+
+
 def answer(ask, found):
-    rates, cases, currency = found["rates"], found["cases"], ask.currency
+    rates, rows, currency = found["rates"], found["cases"], ask.currency
+
     def into(value, of):
         return value if of == currency else value / rates[of] * rates[currency]
 
-    kind, industry = ask.kind or TRADES[ask.trade][0], TRADES[ask.trade][1]
-    paid = [(case, into(case["cpc"], case["currency"])) for case in cases if case["cpc"]]
-    prices = sorted(price for _, price in paid)
-    alike = [case for case in cases if case["kind"] == kind and case["rate"] is not None]
+    kind, industry = ask.kind, TRADES[ask.trade][1]
+    paid = [(row, into(row["cpc"], row["currency"])) for row in rows if row["cpc"]]
+    selected = [row for row in rows if row["kind"] == kind]
+    alike = [row for row in selected if row.get("rate_base") == "click" and row["rate"] is not None]
+    shares = sorted(row["rate"] for row in alike)
+    both = [row for row in alike if cases.paired(row)]
     looks = click_prices(ask, paid)
     base = fixed_price(ask)
-    scenarios = {name: show_scenario(ask, base, price, alike) for name, price in looks.items()}
-    both = [(case, into(case["cpc"], case["currency"])) for case in alike if case["cpc"]]
-    wins = [case for case, _ in both
-            if reaches(case_clicks(base["media"], case, rates, currency), case["rate"], base["need"])]
-    base["media"] = float(base["media"])
-    first = max(MINIMUM.get(currency, into(25, "USD")), stop_line(0, base["worth"]))
-    fits = first <= base["media"] + SLACK
-    later = {n: max(first, stop_line(n, base["worth"])) for n in (1, 2, 3)}
-    shares = sorted(case["rate"] for case in alike)
+    wins, uncertain = matched_price_results(both, base, rates, currency)
+    floor = MINIMUM.get(currency, 25 * Decimal(str(rates[currency])))
+    first = media_trigger(ask, 0, floor)
     usual = ask.cpc or looks.get(f"middle_click_in_{ask.market}", looks.get("middle_click"))
-    visitors = affordable(min(first, base["media"]), usual)
     out = {
         "assumptions": {
-            "comparison": "Published scenarios only. Reporting windows, markets, and tracking can differ.",
-            "trial": "The historical calculator uses trial floors and model-based labels. Verify current terms separately.",
-            "counts": "Fixed price per click. Round clicks down after fees. Round orders up against the total budget, then round required leads up.",
-            "interpretation": "A rate gives an expected count. Meeting a whole-order target does not guarantee any sales.",
-            "legacy": "Only historical_calculator uses the old rounded and fractional assumptions.",
-            "running": "Labels describe a scenario, not a spending instruction. Only use settled results from one event.",
+            "comparison": "Case prices and click rates are scenarios. Reporting windows, markets and tracking can differ.",
+            "trial": "Historical floors and stop labels are illustrative. They are not current platform rules.",
+            "counts": "Floor clicks after fees. Round orders up, multiply by leads per order, then round leads up.",
+            "costs": f"one_{kind}_may_cost_in_ads is the blended ceiling including fees. The media-only ceiling uses the full target.",
+            "ranges": "Price quartiles use point prices. A range counts as covering only when both endpoints cover.",
+            "running": "Only use settled results. A lead is not an order. The model cannot authorize spending.",
         },
-        "where_you_land": {
-            f"one_{kind}_may_cost_in_ads": money(base["worth"], currency),
-            "published_campaigns_that_would_pay_back_for_you": f"{len(wins)} of {len(both)}",
-            "reading": "too few campaigns to judge" if len(both) < ENOUGH else "none" if not wins else "a minority" if len(wins) * 2 < len(both) else "half or more",
-            "the_ones_that_would": [{"name": case["name"], "trade": case["industry"], "url": case["url"]} for case in one_each(sorted(wins, key=lambda case: case["industry"] != industry))[:3]],
-            "of_them_in_the_same_trade": f"{sum(case['industry'] == industry for case in wins)} of {sum(case['industry'] == industry for case, _ in both)}" if industry else None,
-            f"campaigns_without_a_single_{kind}": f"{sum(share == 0 for share in shares)} of {len(shares)}",
-            "compared_with": f"every published campaign that counts {kind}s, in all trades and countries. {len(shares)} give a rate, {len(both)} of them a click price too.",
-        },
-        "scenarios": scenarios,
-        "historical_calculator": historical(ask, looks, both),
-        "trial": {
-            f"stop_if_no_{kind}_after_spending": money(first, currency) if fits else None, "fits_the_budget": fits,
-            "visitors_by_then": visitors, f"{kind}s_by_then_at_a_good_published_rate": round(visitors * quantile(shares, 0.75), 1),
-            "then_stop_at": {f"{n} {kind}{'s' if n > 1 else ''}": money(line, currency) if line <= base["media"] else "the budget ends first" for n, line in later.items()} if fits else None,
-        },
+        "coverage": cases.coverage(selected),
+        "where_you_land": compare_pairs(base, both, wins, uncertain, (kind, industry, shares)),
+        "scenarios": {name: show_scenario(ask, base, price, alike) for name, price in looks.items()},
+        "historical_calculator": historical(ask, looks, both, into),
+        "trial": trial(ask, base, first, usual, shares),
         "published_figures": {
-            f"cost_per_click_{currency}": spread(prices, lambda value: money(value, currency)),
+            f"cost_per_click_{currency}": spread([price for _, price in paid], lambda value: money(value, currency)),
             f"{kind}_rate": spread(shares, percent),
         },
+        "closest_campaigns": closest(ask, rows, into, industry),
     }
     if ask.market:
-        out["published_figures"][f"cost_per_click_in_{ask.market}"] = spread([price for case, price in paid if case["market"] == ask.market], lambda value: money(value, currency))
-        if all(case["market"] != ask.market for case in cases):
-            out["market_note"] = f"No campaign names the market {ask.market}. Check that it is a two-letter code, such as GB, DE or TW; EU covers several countries in Europe."
+        local = [price for row, price in paid if row["market"] == ask.market]
+        out["published_figures"][f"cost_per_click_in_{ask.market}"] = spread(local, lambda value: money(value, currency))
+        if all(row["market"] != ask.market for row in rows):
+            out["market_note"] = f"No exact market code {ask.market} in this sample. Broader regional groups and notes may mention it."
     if ask.spent is not None:
         out["running"] = running(ask, base, first, kind, currency)
-    # A campaign with figures to compare comes before one without, then trade, then country.
-    def near(case):
-        return (case["cpc"] is None and case["rate"] is None, case["industry"] != industry,
-                case["kind"] != kind or case["rate"] is None, case["market"] != ask.market)
-
-    relevant = [case for case in cases if (industry and case["industry"] == industry) or case["market"] == ask.market or case in alike]
-    ranked = sorted(sorted(relevant, key=lambda case: case["published"], reverse=True), key=near)
-    out["closest_campaigns"] = [brief(case, into, currency) for case in one_each(ranked)[:ask.show]]
     return out
 
 
@@ -473,13 +499,13 @@ def read(argv):
     ask.add_argument("--trade", required=True, choices=[*TRADES, *RESTRICTED])
     ask.add_argument("--kind", choices=["order", "lead"], help="what the ad should bring; needed for --trade other")
     ask.add_argument("--currency", default="USD", type=str.upper)
-    ask.add_argument("--market", type=str.upper, help="two-letter country code, such as TW")
+    ask.add_argument("--market", type=cases.market_code, help="two-letter country code, such as TW")
     ask.add_argument("--budget", type=above_zero, help="total, fees included")
     ask.add_argument("--fee", type=amount, default=0, help="agency fee and tax inside the budget")
     ask.add_argument("--margin", type=above_zero, help="profit on one order before advertising, not its price")
     ask.add_argument("--close", type=above_zero, help="inquiries it takes to win one order")
     ask.add_argument("--cpc", type=above_zero, help="cost per click, if the reader has one")
-    ask.add_argument("--rate", type=share, help="share of visitors who order or inquire, if known")
+    ask.add_argument("--rate", type=share, help="share of clicks resulting in an order or inquiry")
     ask.add_argument("--spent", type=amount, help="for a running campaign: ad spend so far, without agency fees")
     ask.add_argument("--results", type=int, help="orders or inquiries so far")
     ask.add_argument("--show", type=int, default=5)
@@ -491,17 +517,21 @@ def read(argv):
     got.offline = not got.live
     if got.trade in RESTRICTED:
         return got
-    got.market = {"UK": "GB"}.get(got.market, got.market)
     got.kind = got.kind or TRADES[got.trade][0]
     missing = [name for name in ("kind", "budget", "margin") if not getattr(got, name)] + (["close"] if got.kind == "lead" and not got.close else [])
     if missing:
         ask.error("ask the reader for: " + ", ".join(missing))
-    if got.kind == "order":
-        got.close = 1
+    try:
+        got.close = float(economics.event_ratio(got.kind, got.close))
+        for key in ("budget", "margin", "fee", "spent"):
+            if getattr(got, key) is not None:
+                economics.units(getattr(got, key), key, economics.factor(got.currency))
+    except ValueError as error:
+        ask.error(str(error))
     if not 0 <= got.fee < got.budget:
         ask.error("the fee has to be smaller than the budget")
-    if net_media(got) < Decimal("0.01"):
-        ask.error("net ad spend must be at least 0.01")
+    if net_media(got) < Decimal(1) / economics.factor(got.currency):
+        ask.error("net ad spend must cover one minor currency unit")
     if (got.results is None) != (got.spent is None):
         ask.error("supply --spent and --results together, including an explicit 0 when confirmed")
     if got.results is not None and (not 0 <= got.results <= 1_000_000_000 or (got.results and not got.spent)):

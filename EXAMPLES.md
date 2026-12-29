@@ -4,9 +4,11 @@
 
 ## Optional report viewer
 
+![Campaign CSV review showing the overall and Spain-targeted click costs](docs/preview.png)
+
 ### Try the public case
 
-Extract the ZIP and open **`index.html`**. Switch between Spain and all campaigns. In [Zoopa’s published experiment](https://zoopa.es/en/geo-ai-visibility/chatgpt-ads-experiment-1124-euros/), the campaign without country limits accounted for 5,338 of 5,966 clicks. Spain-targeted rows spent €807.63 on 628 clicks. The split is by targeting setting. Actual visitor locations and causal impact remain unknown.
+Extract the ZIP and open [tools/adsbench/index.html](tools/adsbench/index.html). This separate viewer compares existing reports. Switch between Spain and all campaigns. In [Zoopa’s published experiment](https://zoopa.es/en/geo-ai-visibility/chatgpt-ads-experiment-1124-euros/), the campaign without country limits accounted for 5,338 of 5,966 clicks. Spain-targeted rows spent €807.63 on 628 clicks. The split is by targeting setting. Actual visitor locations and causal impact remain unknown.
 
 **Import CSV** to try your own report. Match renamed columns, review the prepared rows and select a market. The file stays in this tab. No API, login or account connection.
 
@@ -20,7 +22,7 @@ Use one period, level and currency at a time. Remove totals and overlapping rows
 
 ## Repeat last week's comparison
 
-With Node.js 22+, save a column mapping once and apply it to another file. Both examples below run in the extracted folder without installing anything.
+With Node.js 22.13+ or 24, save a column mapping once and apply it to another file. Both examples below run in the extracted folder without installing anything.
 
 ```sh
 node review.mjs examples/agency.csv --map examples/agency.json --market ES
@@ -34,10 +36,10 @@ The second fixture has USD 200 spend, 100 clicks and 5 confirmed orders in the s
 The [benchmark command](skills/lslabs-ai-ads-planner/SKILL.md) uses a dated snapshot of 214 campaign reports. Use Python 3.10+ from the root or copy the entire `skills/lslabs-ai-ads-planner` directory into your Skill host.
 
 ```sh
-python -X utf8 skills/lslabs-ai-ads-planner/scripts/benchmark.py --trade shop --market TW --currency TWD --budget 30000 --margin 600
+python skills/lslabs-ai-ads-planner/scripts/benchmark.py --trade shop --market TW --currency TWD --budget 30000 --margin 600
 ```
 
-This scenario needs **50 whole orders**. Of the 13 reports giving an order rate, nine also give a click cost. **0 of those 9** cover the scenario threshold. This small, self-selected sample spans trades and markets. It cannot predict a new campaign or tell you to spend. Check the [data dates and license](DATA.md).
+This scenario needs **50 whole orders**. Of 13 reports giving an order rate, 11 use clicks as the denominator and nine of those also give a click cost. **0 of those 9** cover the scenario threshold. This small, self-selected sample spans trades and markets. It cannot predict a new campaign or tell you to spend. Check the [data dates and license](DATA.md).
 
 For a boundary case, use `--trade shop --budget 256 --margin 180 --cpc 2.56 --rate 1.5%`. At a fixed click cost the budget buys 100 clicks. The expected 1.5 orders fall short of the two whole orders needed (2%). One of nine paired reports clears this threshold at its own price and rate. Each calculation uses the original click price and the snapshot exchange rates before rounding down. The displayed minimum percentage rounds up so it can be reused. Only `historical_calculator` uses the original fractional target.
 
