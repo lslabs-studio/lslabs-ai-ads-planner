@@ -22,6 +22,7 @@ lslabs-ads-benchmark = "lslabs_ads.scripts.benchmark:main"
 
 [tool.hatch.build.targets.wheel]
 only-include = ["skills/lslabs-ai-ads-planner"]
+dev-mode-dirs = ["src"]
 
 [tool.hatch.build.targets.wheel.sources]
 "skills/lslabs-ai-ads-planner" = "lslabs_ads"
@@ -29,7 +30,7 @@ only-include = ["skills/lslabs-ai-ads-planner"]
 [tool.hatch.build.targets.sdist]
 include = [
     "/*.md", "/LICENSE", "/pyproject.toml", "/skills", "/tests", "/tools", "/scripts", "/.github/workflows",
-    "/examples", "/docs", "/*.mjs", "/*.json", "/.jscpd.json", "/.gitignore",
+    "/examples", "/docs", "/src", "/*.mjs", "/*.json", "/.jscpd.json", "/.gitignore",
 ]
 
 [tool.ruff.lint]

@@ -30,6 +30,8 @@ python -m pip install --no-index --find-links dist --pre lslabs-ai-ads-planner
 
 `npm test` runs ESLint, duplication checks, Knip, the repository quality gate and the Node suite. A Git checkout with a fetched default branch can also run `node scripts/smell-gate.mjs --base origin/main`. Try all three [installed commands](README.md) from outside the checkout. The Python package includes the data, scripts, example and Skill. The viewer and Node CLI ship with the source tree.
 
+For Python development, use `python -m pip install -e .` in a separate virtual environment. The editable package points at the original Skill directory. Edit the scripts and data there. A normal wheel includes that directory as `lslabs_ads`.
+
 When changing the [snapshot](DATA.md), retain the original URLs, date precision, exchange rates, click-price endpoints and event denominators. Recompute coverage by event and update all four introductory guides together. A new data version must remain distinguishable from a local fallback. Tests use bundled data and simulated transport failures. No account or live page is needed.
 
 ## Submit the smallest useful change
