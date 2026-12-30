@@ -1,5 +1,13 @@
 # AI Ads Planner changes
 
+## 0.5.0-rc.1 · Unreleased
+
+- Inspect the dated data alone. Export JSON or CSV with event denominators and CPC range endpoints. Both positive order pairs lack reported spend.
+- Both planning commands default to the bundled data. Add `--live` to request a public refresh. Use `--example` on the plan command for an offline check.
+- Separate incurred costs, whole-order targets and trial caps. Include fixed fees in settled progress. Distinguish unknown counts and overspend. Accept fractional average lead ratios.
+- Install local Python commands from source. Direct script paths still work. The separate browser viewer moved to [tools/adsbench/index.html](tools/adsbench/index.html). The Node CLI remains `review.mjs`. Formula-like text is refused when preparing mapped CSV.
+- In benchmark JSON, `trial.clicks_by_then` replaces the old visitors count. The trial projection names the 75th percentile explicitly. The scenario field `published_click_rates_meeting_target_at_this_price` counts hypothetical matches.
+
 ## 0.4.2
 
 New English, Traditional Chinese, Simplified Chinese and Japanese guides walk through the same campaign decision.

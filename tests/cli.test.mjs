@@ -2,8 +2,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 
 const file=fileURLToPath(new URL('../review.mjs',import.meta.url));
+
+test('the offline viewer has a dedicated entry separate from the Python toolkit',()=>{
+  const path = new URL('../tools/adsbench/index.html',import.meta.url);
+  const html = readFileSync(path,'utf8');
+  assert.match(html,/<title>[^<]*CSV/i);
+  for(const [,script] of html.matchAll(/<script [^>]*src="([^"]+)"/gu)) {
+    assert.ok(readFileSync(new URL(script,path)).length>0);
+  }
+});
 function run(args=[],input=''){
   return spawnSync(process.execPath,[file,...args],{input,encoding:'utf8'});
 }

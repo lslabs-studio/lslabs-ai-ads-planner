@@ -1,6 +1,7 @@
 /* Product copy is kept separate so the page can change language without a reload. */
 globalThis.AdsWords = {
   en: {
+    viewer: 'Campaign CSV review',
     skip: 'Skip to the comparison',
     import: 'Import CSV',
     settings: 'Comparison settings',
@@ -95,6 +96,7 @@ globalThis.AdsWords = {
     failed: 'Open index.html beside the engine and ui folders in the extracted project.'
   },
   'zh-TW': {
+    viewer: '廣告成效 CSV 檢查',
     skip: '直接看比較結果',
     import: '匯入 CSV',
     settings: '比較設定',
@@ -194,6 +196,7 @@ globalThis.AdsWords = {
 };
 
 globalThis.AdsDataErrors = [
+  [/^Rename cells.*$/u, '請先修改開頭像試算表公式的儲存格，再整理 CSV。'],
   [/^Check currency\.$/u, '請提供三個英文字母的幣別代碼。'],
   [/^Select one source for (.+)\.$/u, '請為 $1 指定來源。'],
   [/^Map the existing (.+) column\.$/u, '原表裡已有 $1，請直接配對欄位。'],

@@ -1,0 +1,8 @@
+{
+  "entry": [
+    "tools/adsbench/engine/*.js",
+    "tools/adsbench/ui/*.js",
+    "tests/*.test.mjs"
+  ],
+  "project": ["**/*.{js,mjs}"]
+}

@@ -1,4 +1,4 @@
 interface:
   display_name: "AI Ads Planner"
-  short_description: "用公開案例評估 ChatGPT 廣告，寫兩組文案並算出回本與停損條件"
-  default_prompt: "用 $lslabs-ai-ads-planner 評估我的商品該不該投放 ChatGPT 廣告，交付兩組廣告和回本條件。"
+  short_description: "Filter ChatGPT Ads cases and check campaign costs offline"
+  default_prompt: "Use $lslabs-ai-ads-planner to check the public evidence, break-even target and missing inputs for my ChatGPT Ads campaign."

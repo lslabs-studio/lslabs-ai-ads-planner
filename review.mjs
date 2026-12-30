@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import './engine/csv.js';
-import './engine/check.js';
+import './tools/adsbench/engine/csv.js';
+import './tools/adsbench/engine/check.js';
 
 const option={type:'string'};
 const flag={type:'boolean'};
@@ -60,7 +60,7 @@ function prepare(file,map) {
   const content=readCSV(map);
   let recipe;
   try { recipe=JSON.parse(content); }
-  catch { throw new Error('Use a JSON object for --map.'); }
+  catch (cause) { throw new Error('Use a JSON object for --map.',{cause}); }
   if(!recipe || typeof recipe!=='object' || Array.isArray(recipe)) throw new Error('Use a JSON object for --map.');
   return globalThis.AdsBench.mapCSV(csv,recipe);
 }

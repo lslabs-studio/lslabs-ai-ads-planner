@@ -20,7 +20,9 @@ CSV in UTF-8, up to 2 MB, 128 columns and 5,000 rows. Fields use a period as the
 
 The five required fields accept common alternatives such as `Campaign name`, `Country`, `Currency`, `Ad spend`, `Clicks` and `活動名稱,市場,幣別,花費,點擊次數`. For custom headers, open **Match columns**. Check the names that will be kept. A missing market or currency must be supplied explicitly. Only the five mapped fields and recognized optional fields survive **Prepare CSV**. Unrecognized date, event or tracking fields need to be renamed first.
 
-**Save mapping** produces a local JSON file containing column names and fixed codes. Apply it to the next matching export with `--map`. Reconfirm fixed codes if the source changes. The [shop mapping](../examples/agency.json) corresponds to [this synthetic report](../examples/agency.csv). Its conversions are mixed and no result cost is calculated.
+**Save mapping** produces a local JSON file containing column names and fixed codes. Apply it to the next matching export with `--map`. Reconfirm fixed codes if the source changes. The [agency mapping](../examples/agency.json) corresponds to [this synthetic report](../examples/agency.csv). Its conversions are mixed and no result cost is calculated.
+
+When preparing a mapped CSV, rename cells beginning with a spreadsheet formula marker such as `=`, `+`, `-` or `@`. Leading whitespace and Unicode formatting characters do not remove the warning. The viewer can still read original campaign labels directly for comparison. Treat every export as private text and inspect it before opening it in a spreadsheet.
 
 ## Interpret the comparison
 
